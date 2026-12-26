@@ -1,70 +1,103 @@
 module.exports = function (RED) {
-	'use strict';
-	var smartmeterObis = require('smartmeter-obis');
+    'use strict';
+    const { buildOptions } = require('./lib/options');
+    const { decode, toBuffer } = require('./lib/decode');
+    const PollReader = require('./lib/poll-reader');
+    const StreamReader = require('./lib/stream-reader');
 
-	function SmartmeterNode(config) {
-		RED.nodes.createNode(this, config);
-		var node = this;
+    const STATUS = {
+        idle: { fill: 'grey', shape: 'ring' },
+        connecting: { fill: 'yellow', shape: 'ring' },
+        ok: { fill: 'green', shape: 'dot' },
+        error: { fill: 'red', shape: 'ring' }
+    };
+    const POLL_TRANSPORTS = ['HttpRequestTransport', 'LocalFileTransport'];
 
-		node.smartmeterDatasource = RED.nodes.getNode(config.datasource);
-		if (node.smartmeterDatasource) {
-			var options = {
-				'protocol': config.protocol,
-				'transport': config.transport,
-				'transportSerialPort': node.smartmeterDatasource.serialport,
-				'transportSerialBaudrate': node.smartmeterDatasource.serialbaud,
-				'transportSerialDataBits': node.smartmeterDatasource.databits,
-				'transportSerialStopBits': node.smartmeterDatasource.stopbits,
-				'transportSerialParity': node.smartmeterDatasource.parity,
-				'requestInterval': config.requestInterval,
-				'protocolD0WakeupCharacters': config.d0WakeupCharacters,
-				'protocolD0SignOnMessage': config.d0SignOnMessage,
-				'protocolD0BaudrateChangeoverOverwrite': config.d0BaudrateChangeoverOverwrite,
-				'protocolSmlIgnoreInvalidCRC': config.protocolSmlIgnoreInvalidCRC,
-				'transportHttpRequestUrl': `${node.smartmeterDatasource.httphost}:${node.smartmeterDatasource.httpport}`,
-				'transportLocalFilePath': node.smartmeterDatasource.filepath,
-				'transportTcpHost': node.smartmeterDatasource.tcphost,
-				'transportTcpPort': node.smartmeterDatasource.tcpport,
-				'obisNameLanguage': 'de',
-				'obisFallbackMedium': 6,
-                'debug': config.debugging ? 2 : 0,
-                'logger': (log) => console.log(log),
-			};
+    function SmartmeterNode(config) {
+        RED.nodes.createNode(this, config);
+        const node = this;
+        let currentStatus = null;
 
-			function sendData(err, obisResult) {
-				if (err) {
-					return RED.log.error(`smartmeter-obis error: ${err}`);
-				}
-				const msg = {
-					payload: obisResult
-				};
-				node.send(msg);
-			}
+        function setStatus(name) {
+            // Some meters send data every second, only report changes
+            if (name !== currentStatus) {
+                currentStatus = name;
+                node.status(Object.assign({ text: RED._(`smartmeter.status.${name}`) }, STATUS[name]));
+            }
+        }
 
-			var smTransport = smartmeterObis.init(options, sendData);
-			var firstRun = true;
-			
-			if (config.requestInterval >= 0 ) {
-				smTransport.process();
-				firstRun = false;
-			}
+        function logger(message) {
+            node.log(message instanceof Error ? message.message : String(message));
+        }
 
-			node.on('close', function () {
-				smTransport.stop();
-			});
-			
-			node.on('input', function() {
-				if (!firstRun && !smTransport.protocol.isProcessComplete()) {
-                			node.warn("Previous process hasn't finished yet");
-                			return;
-            			}
-				smTransport.process();
-				if (config.requestInterval < 0 ) {
-					smTransport = smartmeterObis.init(options, sendData);
-					firstRun = true;
-				}
-			});
-		}
-	}
-	RED.nodes.registerType('smartmeter', SmartmeterNode);
-}
+        // Decodes telegrams which are received by other nodes
+        if (config.transport === 'MessageTransport') {
+            const options = buildOptions(config, null, logger);
+            setStatus('idle');
+            node.on('input', function (msg, send, done) {
+                let outcome;
+                try {
+                    outcome = decode(toBuffer(msg.payload, config.protocol), options, { all: true });
+                } catch (err) {
+                    outcome = { results: [], errors: [err] };
+                }
+                outcome.results.forEach((result) => {
+                    const output = RED.util.cloneMessage(msg);
+                    output.payload = result;
+                    send(output);
+                });
+                setStatus(outcome.results.length > 0 ? 'ok' : 'error');
+                if (outcome.errors.length > 0) {
+                    done(new Error(outcome.errors.map((err) => err.message).join('; ')));
+                } else {
+                    done();
+                }
+            });
+            return;
+        }
+
+        const datasource = RED.nodes.getNode(config.datasource);
+        if (!datasource) {
+            return;
+        }
+
+        const handlers = {
+            onData: (obisResult) => {
+                setStatus('ok');
+                node.send({ payload: obisResult });
+            },
+            onError: (err, repeated) => {
+                setStatus('error');
+                if (!repeated) {
+                    // The message object is required to trigger catch nodes
+                    node.error(`smartmeter-obis error: ${err.message.replace(/^Error: /, '')}`, {});
+                }
+            },
+            onStatus: setStatus
+        };
+
+        let options;
+        try {
+            options = buildOptions(config, datasource, logger);
+        } catch (err) {
+            handlers.onError(err);
+            return;
+        }
+
+        const Reader = POLL_TRANSPORTS.includes(config.transport) ? PollReader : StreamReader;
+        const reader = new Reader(options, handlers);
+
+        node.on('input', function (msg, send, done) {
+            if (!reader.trigger()) {
+                node.warn(RED._('smartmeter.error.busy'));
+            }
+            done();
+        });
+        node.on('close', function (done) {
+            reader.close(done);
+        });
+
+        reader.start();
+    }
+    RED.nodes.registerType('smartmeter', SmartmeterNode);
+};

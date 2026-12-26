@@ -13,8 +13,9 @@
             "filepath": "Filename"
         },
         "placeholder": {
-            "serialport": "for example: /dev/ttyUSB0/",
-            "filepath": "for example: /tmp/data.json"
+            "serialport": "for example: /dev/ttyUSB0",
+            "filepath": "for example: /tmp/data.json",
+            "httphost": "for example: 192.168.1.10 or http://192.168.1.10/path"
         },
         "sourcetype": {
             "serial": "Serial",

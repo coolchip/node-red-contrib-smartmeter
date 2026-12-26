@@ -7,16 +7,60 @@
 This work depends on the great smartmeter Module ([smartmeter@github](https://github.com/Apollon77/smartmeter-obis) and [smartmeter@npm](https://www.npmjs.com/package/smartmeter-obis)).
 
 ### Install
-Just run
+Use the palette manager of Node-RED or run
 ```
-    npm install node-red-contrib-smartmeter
+npm install node-red-contrib-smartmeter
 ```
+in your Node-RED user directory (usually `~/.node-red`). Requires Node.js 18 and Node-RED 3 or newer.
+
+If the installation of an older version failed, remove it first and install the new one afterwards.
 
 ### How to use
-Connect your reader and configure the smartmeter node.
-An external trigger is only needed by some smartmeters.
+Connect your reader, add a *smartmeter* node and configure its data source. You can import complete flows using
+*Import > Examples > node-red-contrib-smartmeter*.
 
-### Example
-```text
-[{"id":"55761f32.81b66","type":"smartmeter","z":"58f83f17.8d781","name":"","ip":"192.168.0.20","port":"8888","x":460,"y":400,"wires":[["294e49ea.47ce96"]]},{"id":"2be68b81.81e9a4","type":"inject","z":"58f83f17.8d781","name":"","topic":"","payload":"","payloadType":"date","repeat":"","crontab":"","once":false,"x":260,"y":400,"wires":[["55761f32.81b66"]]},{"id":"294e49ea.47ce96","type":"debug","z":"58f83f17.8d781","name":"","active":true,"console":"false","complete":"false","x":670,"y":400,"wires":[]}]
+The output contains all received values, the key is the OBIS code:
+```js
+msg.payload["1-0:1.8.0*255"].values[0] // { value: 15338.5557, unit: "kWh" }
+```
+
+#### Protocol and transport
+| Reader | Protocol | Transport |
+| --- | --- | --- |
+| The meter sends SML telegrams on its own (most modern meters) | SmlProtocol | SerialResponseTransport |
+| The meter sends D0 telegrams on its own | D0Protocol | SerialResponseTransport |
+| The meter has to be asked for D0 data | D0Protocol | SerialRequestResponseTransport |
+| Serial to network adapter, the meter sends on its own | SmlProtocol or D0Protocol | Read data from a tcp socket |
+| HTTP server (for example EFR SmartGridHub) | depends on the device | HttpRequestTransport |
+| The data is received by another node (MQTT, UDP, HTTP request, ...) | depends on the device | Data from input message |
+
+The TCP transport only listens. Meters which have to be asked for data can't be used with it.
+
+#### Request interval
+| Value | Behaviour |
+| --- | --- |
+| `0` | Read continuously. Files and HTTP servers are read once per second at most |
+| `> 0` | Wait this number of seconds after each telegram. An incoming message requests the data immediately |
+| `< 0` | Read only when a message is received |
+
+#### Data from input message
+Send one or more complete telegrams as `msg.payload`. SML telegrams have to be a buffer or a hex encoded string. All other
+properties of the message are kept. No data source is needed. Make sure that nodes like *mqtt in* or *http request*
+return a buffer.
+
+### Troubleshooting
+* **Several meters:** create a separate data source for every meter (*Add new smartmeter-connection...*). Nodes with the
+  same data source share its settings.
+* **No data:** a serial port can only be used by one program at a time. Remove other *serial* nodes using the same port.
+* **Docker:** the container needs access to the device, for example `--device /dev/ttyUSB0`, and the user needs the
+  permission to use it.
+* **Long gaps after transmission errors:** reduce the timeout. A meter sending every second works well with 5 seconds.
+* **Errors:** use a *catch* node to handle them. The node connects again by itself.
+* **Missing values or a missing sign:** the node returns everything the meter sends. Some meters have to be unlocked with a
+  PIN to send all values.
+
+### Development
+```
+npm install
+npm test
 ```

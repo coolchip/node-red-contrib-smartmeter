@@ -1,10 +1,31 @@
-<script type="text/x-red" data-help-name="smartmeter">
-    <p>Node to provide data from smartmeters</p>
-    <span style="font-weight:bold">Debugging:</span> use this option judiciously as it will generate a lot of data and could fill up your local storage.
+<script type="text/html" data-help-name="smartmeter">
+    <p>Reads and parses the data of smartmeter devices.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt class="optional">payload <span class="property-type">buffer | string</span></dt>
+        <dd>Only used by the transport <i>Data from input message</i>: one or more complete telegrams. SML telegrams have
+            to be a buffer or a hex encoded string. All other transports use an incoming message just as a trigger to
+            request the data immediately.</dd>
+    </dl>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">object</span></dt>
+        <dd>All received values, the key is the OBIS code. For example
+            <code>msg.payload["1-0:1.8.0*255"].values[0].value</code>.</dd>
+    </dl>
+    <h3>Details</h3>
+    <p><b>Data source:</b> every meter needs its own data source. Two nodes using the same one share its settings. A serial
+        port can't be used by another node at the same time.</p>
+    <p><b>Request interval:</b> seconds to wait after a telegram. <code>0</code> reads continuously (files and HTTP once per
+        second at most), a negative value reads only when a message is received.</p>
+    <p><b>Timeout:</b> seconds without a complete telegram until an error is reported and the connection is opened again.
+        The default is 120 seconds and 2 seconds for HTTP. A meter sending every second works well with 5 seconds.</p>
+    <p><b>Errors</b> can be handled with a <i>catch</i> node. The node reconnects by itself.</p>
+    <p><b>Debugging:</b> use this option judiciously as it will generate a lot of data and could fill up your local storage.</p>
 </script>
 
-<script type="text/x-red" data-template-name="smartmeter">
-    <div class="form-row">
+<script type="text/html" data-template-name="smartmeter">
+    <div class="form-row smartmeter-reader">
         <label for="node-input-datasource"><i class="fa fa-random"></i> <span data-i18n="smartmeter.label.datasource"></span></label>
         <input type="text" id="node-input-datasource">
     </div>
@@ -24,11 +45,16 @@
             <option value="HttpRequestTransport" data-i18n="smartmeter.transport.httprequesttransport"></option>
             <option value="LocalFileTransport" data-i18n="smartmeter.transport.localfiletransport"></option>
             <option value="TCPTransport" data-i18n="smartmeter.transport.tcptransport"></option>
+            <option value="MessageTransport" data-i18n="smartmeter.transport.messagetransport"></option>
         </select>
     </div>
-    <div class="form-row">
+    <div class="form-row smartmeter-reader">
         <label for="node-input-requestInterval"><i class="fa fa-clock-o"></i> <span data-i18n="smartmeter.label.requestInterval"></span></label>
         <input type="number" id="node-input-requestInterval" data-i18n="[placeholder]smartmeter.placeholder.requestInterval">
+    </div>
+    <div class="form-row smartmeter-reader">
+        <label for="node-input-messageTimeout"><i class="fa fa-hourglass-half"></i> <span data-i18n="smartmeter.label.messageTimeout"></span></label>
+        <input type="number" min="0" step="any" id="node-input-messageTimeout" data-i18n="[placeholder]smartmeter.placeholder.messageTimeout">
     </div>
     <div class="form-row">
         <label for="node-input-d0WakeupCharacters"><i class="fa fa-bed"></i> <span data-i18n="smartmeter.label.d0WakeupCharacters"></span></label>
@@ -63,23 +89,31 @@
         color: "#E9967A",
         defaults: {
             name: {
-                name: ""
+                value: ""
             },
             datasource: {
                 type: "smartmeter-connection",
-                required: true
+                required: false,
+                // Not needed when the data is provided by incoming messages
+                validate: function (value) {
+                    return this.transport === "MessageTransport" || (!!value && value !== "_ADD_");
+                }
             },
             protocol: {
                 value: "SmlProtocol",
                 required: true
             },
             transport: {
-                value: "SerialResposeTransport",
+                value: "SerialResponseTransport",
                 required: true
             },
             requestInterval: {
                 value: 0,
                 required: true
+            },
+            messageTimeout: {
+                value: "",
+                required: false
             },
             d0WakeupCharacters: {
                 value: "",
@@ -110,6 +144,11 @@
         },
         labelStyle: function () {
             return this.name ? "node_label_italic" : "";
+        },
+        oneditprepare: function () {
+            $("#node-input-transport").on("change", function () {
+                $(".smartmeter-reader").toggle($(this).val() !== "MessageTransport");
+            }).trigger("change");
         }
     });
 </script>
