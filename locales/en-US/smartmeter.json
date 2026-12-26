@@ -9,10 +9,12 @@
             "d0SignOnMessage": "SignIn-Message (D0)",
             "d0BaudrateChangeoverOverwrite": "Force Baudrate (D0)",
             "protocolSmlIgnoreInvalidCRC": "Ignore invalid CRC (Sml)",
-            "debugging": "Debugging (see 'Help' tab)"
+            "debugging": "Debugging (see 'Help' tab)",
+            "messageTimeout": "Timeout (s)"
         },
         "placeholder": {
-            "requestInterval": "0"
+            "requestInterval": "0",
+            "messageTimeout": "120 (HTTP: 2)"
         },
         "protocol": {
             "smlprotocol": "SmlProtocol",
@@ -24,7 +26,17 @@
             "serialrequesttransport": "SerialRequestResponseTransport",
             "httprequesttransport": "HttpRequestTransport",
             "localfiletransport": "LocalFileTransport",
-            "tcptransport": "Read data from a tcp socket"
+            "tcptransport": "Read data from a tcp socket",
+            "messagetransport": "Data from input message"
+        },
+        "status": {
+            "idle": "waiting for input",
+            "connecting": "connecting",
+            "ok": "receiving data",
+            "error": "error"
+        },
+        "error": {
+            "busy": "Previous process hasn't finished yet"
         }
     }
 }

@@ -1,0 +1,45 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { node: 18, node-red: 3 }
+          - { node: 20, node-red: 4 }
+          - { node: 22, node-red: 5 }
+          - { node: 24, node-red: 5 }
+    name: Node.js ${{ matrix.node }}, Node-RED ${{ matrix.node-red }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm install --no-save node-red@${{ matrix.node-red }}
+      - run: npm test
+
+  # Installs the package without build tools, like the Node-RED containers and
+  # Home Assistant do, and reads from a virtual serial port
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        image: ['node:18-alpine', 'node:24-alpine', 'node:24-slim']
+    runs-on: ${{ matrix.runner }}
+    name: Install ${{ matrix.image }} (${{ matrix.runner }})
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm pack
+      - run: docker run --rm -v "$PWD:/src:ro" ${{ matrix.image }} sh /src/test/integration/install.sh
