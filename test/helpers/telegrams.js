@@ -16,8 +16,12 @@ const JSON_EFR = {
     }
 };
 
+// The direction bit (0x20) is set in the status of 1.8.0, the CRC isn't adjusted
+const SML_FEED_IN = Buffer.from(SML_HEX.replace('6400018201', '640001a201'), 'hex');
+
 module.exports = {
     SML: Buffer.from(SML_HEX, 'hex'),
+    SML_FEED_IN,
     SML_HEX,
     SML_BROKEN: Buffer.from(SML_BROKEN_HEX, 'hex'),
     D0_IDENTIFICATION,

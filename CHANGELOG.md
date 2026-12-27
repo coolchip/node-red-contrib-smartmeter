@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Existing flows keep working without changes, the new options are off by default.
+
+### Added
+- SML values contain the `status` if the meter sends one (#32)
+- Option to derive the sign of the power from the status of 1.8.0 (#32)
+- Output format *Simple*: `{ "1.8.0": 15338.5557 }`
+
 ## 1.0.0
 
 Existing flows keep working without changes. Requires Node.js 18 and Node-RED 3 or newer.

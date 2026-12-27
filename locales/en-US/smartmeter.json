@@ -10,7 +10,9 @@
             "d0BaudrateChangeoverOverwrite": "Force Baudrate (D0)",
             "protocolSmlIgnoreInvalidCRC": "Ignore invalid CRC (Sml)",
             "debugging": "Debugging (see 'Help' tab)",
-            "messageTimeout": "Timeout (s)"
+            "messageTimeout": "Timeout (s)",
+            "powerSign": "Sign of power (Sml)",
+            "outputFormat": "Output format"
         },
         "placeholder": {
             "requestInterval": "0",
@@ -28,6 +30,15 @@
             "localfiletransport": "LocalFileTransport",
             "tcptransport": "Read data from a tcp socket",
             "messagetransport": "Data from input message"
+        },
+        "powerSign": {
+            "unchanged": "As sent by the meter",
+            "bitSet": "Negative if status bit 0x20 is set",
+            "bitCleared": "Negative if status bit 0x20 isn't set"
+        },
+        "outputFormat": {
+            "full": "Complete (values, units, status)",
+            "simple": "Simple (OBIS code: value)"
         },
         "status": {
             "idle": "waiting for input",
