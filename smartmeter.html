@@ -11,7 +11,8 @@
     <dl class="message-properties">
         <dt>payload <span class="property-type">object</span></dt>
         <dd>All received values, the key is the OBIS code. For example
-            <code>msg.payload["1-0:1.8.0*255"].values[0].value</code>.</dd>
+            <code>msg.payload["1-0:1.8.0*255"].values[0].value</code>. SML values contain a <code>status</code> if the meter
+            sends one. With the output format <i>Simple</i> it is just <code>msg.payload["1.8.0"]</code>.</dd>
     </dl>
     <h3>Details</h3>
     <p><b>Data source:</b> every meter needs its own data source. Two nodes using the same one share its settings. A serial
@@ -20,6 +21,13 @@
         second at most), a negative value reads only when a message is received.</p>
     <p><b>Timeout:</b> seconds without a complete telegram until an error is reported and the connection is opened again.
         The default is 120 seconds and 2 seconds for HTTP. A meter sending every second works well with 5 seconds.</p>
+    <p><b>Output format:</b> <i>Simple</i> returns only the values, without units and status. The prefix <code>1-0:</code>
+        and the suffix <code>*255</code> are removed from the OBIS codes, all others are kept.</p>
+    <p><b>Sign of power:</b> keep the default if your meter already sends a negative power while feeding in. Some meters send
+        the power (15.7.0 or 16.7.0) without a sign and report the direction with the bit <code>0x20</code> in the status of
+        1.8.0. Compare the status while feeding in and while consuming to find the right setting. For example
+        <code>418</code> (0x1A2) has this bit, <code>386</code> (0x182) doesn't. A negative value sent by the meter is never
+        changed.</p>
     <p><b>Errors</b> can be handled with a <i>catch</i> node. The node reconnects by itself.</p>
     <p><b>Debugging:</b> use this option judiciously as it will generate a lot of data and could fill up your local storage.</p>
 </script>
@@ -71,6 +79,21 @@
     <div class="form-row">
         <label for="node-input-protocolSmlIgnoreInvalidCRC"><i class="fa fa-times"></i> <span data-i18n="smartmeter.label.protocolSmlIgnoreInvalidCRC"></span></label>
         <input type="checkbox" id="node-input-protocolSmlIgnoreInvalidCRC">
+    </div>
+    <div class="form-row smartmeter-sml">
+        <label for="node-input-powerSign"><i class="fa fa-exchange"></i> <span data-i18n="smartmeter.label.powerSign"></span></label>
+        <select id="node-input-powerSign">
+            <option value="" data-i18n="smartmeter.powerSign.unchanged"></option>
+            <option value="bitSet" data-i18n="smartmeter.powerSign.bitSet"></option>
+            <option value="bitCleared" data-i18n="smartmeter.powerSign.bitCleared"></option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="node-input-outputFormat"><i class="fa fa-sign-out"></i> <span data-i18n="smartmeter.label.outputFormat"></span></label>
+        <select id="node-input-outputFormat">
+            <option value="" data-i18n="smartmeter.outputFormat.full"></option>
+            <option value="simple" data-i18n="smartmeter.outputFormat.simple"></option>
+        </select>
     </div>
     <div class="form-row">
         <label for="node-input-debugging"><i class="fa fa-times"></i> <span data-i18n="smartmeter.label.debugging"></span></label>
@@ -131,6 +154,14 @@
                 value: false,
                 required: false
             },
+            powerSign: {
+                value: "",
+                required: false
+            },
+            outputFormat: {
+                value: "",
+                required: false
+            },
             debugging: {
                 value: false,
                 required: false
@@ -148,6 +179,9 @@
         oneditprepare: function () {
             $("#node-input-transport").on("change", function () {
                 $(".smartmeter-reader").toggle($(this).val() !== "MessageTransport");
+            }).trigger("change");
+            $("#node-input-protocol").on("change", function () {
+                $(".smartmeter-sml").toggle($(this).val() === "SmlProtocol");
             }).trigger("change");
         }
     });

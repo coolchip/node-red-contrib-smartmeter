@@ -2,6 +2,7 @@ module.exports = function (RED) {
     'use strict';
     const { buildOptions } = require('./lib/options');
     const { decode, toBuffer } = require('./lib/decode');
+    const { simplify } = require('./lib/simplify');
     const PollReader = require('./lib/poll-reader');
     const StreamReader = require('./lib/stream-reader');
 
@@ -16,6 +17,7 @@ module.exports = function (RED) {
     function SmartmeterNode(config) {
         RED.nodes.createNode(this, config);
         const node = this;
+        const format = config.outputFormat === 'simple' ? simplify : (result) => result;
         let currentStatus = null;
 
         function setStatus(name) {
@@ -43,7 +45,7 @@ module.exports = function (RED) {
                 }
                 outcome.results.forEach((result) => {
                     const output = RED.util.cloneMessage(msg);
-                    output.payload = result;
+                    output.payload = format(result);
                     send(output);
                 });
                 setStatus(outcome.results.length > 0 ? 'ok' : 'error');
@@ -64,7 +66,7 @@ module.exports = function (RED) {
         const handlers = {
             onData: (obisResult) => {
                 setStatus('ok');
-                node.send({ payload: obisResult });
+                node.send({ payload: format(obisResult) });
             },
             onError: (err, repeated) => {
                 setStatus('error');

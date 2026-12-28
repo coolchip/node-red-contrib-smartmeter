@@ -24,6 +24,26 @@ The output contains all received values, the key is the OBIS code:
 msg.payload["1-0:1.8.0*255"].values[0] // { value: 15338.5557, unit: "kWh" }
 ```
 
+SML values also contain a `status` if the meter sends one.
+
+#### Simple output
+Select the output format *Simple* to get only the values, for example for MQTT or a database:
+```js
+msg.payload // { "1.8.0": 15338.5557, "16.7.0": 563.5, ... }
+```
+The prefix `1-0:` and the suffix `*255` are removed, all other OBIS codes are kept (for example `1-1:1.8.0`). Units and
+status are omitted. A code with several values returns an array.
+
+#### Sign of the power
+Many meters already send a negative power while feeding in. Keep the default *As sent by the meter* for them, nothing has to
+be configured.
+
+Some meters always send a positive power (`15.7.0` or `16.7.0`) and report the direction with the bit `0x20` in the status
+of `1.8.0`. Compare `msg.payload["1-0:1.8.0*255"].status` while feeding in and while consuming, then choose the matching
+setting of *Sign of power*. For example an EMH eHZ-H sends `386` (0x182) while consuming and `418` (0x1A2) while feeding in, so
+*Negative if status bit 0x20 is set* is right. Other meters may use the bit the other way round. Further bits can be set too, only `0x20` matters. A negative value
+sent by the meter is never changed.
+
 #### Protocol and transport
 | Reader | Protocol | Transport |
 | --- | --- | --- |
@@ -56,8 +76,9 @@ return a buffer.
   permission to use it.
 * **Long gaps after transmission errors:** reduce the timeout. A meter sending every second works well with 5 seconds.
 * **Errors:** use a *catch* node to handle them. The node connects again by itself.
-* **Missing values or a missing sign:** the node returns everything the meter sends. Some meters have to be unlocked with a
-  PIN to send all values.
+* **Missing values:** the node returns everything the meter sends. Some meters have to be unlocked with a PIN to send all
+  values.
+* **Missing sign:** see *Power without a sign*.
 
 ### Development
 ```

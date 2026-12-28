@@ -79,6 +79,30 @@ describe('nodes', () => {
         assert.strictEqual(out[3].payload['1-0:1.8.1*255'].values[0].value, 15338.5557);
     });
 
+    it('returns the simple format on demand', async () => {
+        const [connection, meter, ...others] = SERIAL;
+        mock.binding.createPort('/dev/meter');
+        await load([
+            connection, { ...meter, outputFormat: 'simple' }, ...others,
+            {
+                id: 'm', z: 'f', type: 'smartmeter', protocol: 'SmlProtocol', transport: 'MessageTransport',
+                outputFormat: 'simple', wires: [['out']]
+            }
+        ]);
+        const out = collect('out');
+        await waitFor(() => mock.ports.length && mock.ports[0].isOpen, 'open port');
+        await sleep(20);
+        mock.ports[0].emitData(t.SML);
+        await waitFor(() => out.length === 1, 'serial message');
+        helper.getNode('m').receive({ topic: 'meter', payload: t.SML });
+        await waitFor(() => out.length === 2, 'decoded message');
+        for (const { payload } of out) {
+            assert.strictEqual(payload['1.8.0'], 15338.5557);
+            assert.strictEqual(payload['16.7.0'], 563.5);
+        }
+        assert.strictEqual(out[1].topic, 'meter');
+    });
+
     it('does nothing without a data source', async () => {
         await load([{ id: 'n', z: 'f', type: 'smartmeter', transport: 'SerialResponseTransport', wires: [] }]);
         assert.ok(helper.getNode('n'));
