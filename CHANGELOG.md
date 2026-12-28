@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 Existing flows keep working without changes, the new options are off by default.
 
